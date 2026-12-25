@@ -94,6 +94,23 @@ def test_bearer_scheme_is_case_insensitive_and_token_is_not(http_env):
     assert upper_token.status_code == 401
 
 
+def test_x_auth_token_is_accepted_when_authorization_is_absent(http_env):
+    http_env.setenv("GARMIN_MCP_HTTP_TOKEN", TOKEN)
+    app = _run_main_and_build(http_env, "streamable-http")
+
+    def status(client, **headers):
+        headers = {name.replace("_", "-"): value for name, value in headers.items()}
+        return client.post("/mcp", json={}, headers=headers).status_code
+
+    with TestClient(app) as client:
+        assert status(client, x_auth_token=TOKEN) != 401
+        assert status(client, x_auth_token=f"{TOKEN}x") == 401
+        assert status(client, x_auth_token="") == 401
+        # A wrong Authorization header is not rescued by x-auth-token, whatever the order.
+        assert status(client, Authorization="Bearer nope", x_auth_token=TOKEN) == 401
+        assert status(client, x_auth_token=TOKEN, Authorization="Bearer nope") == 401
+
+
 def test_warns_when_bound_beyond_loopback_without_token(http_env, capsys):
     http_env.setenv("GARMIN_MCP_HOST", "0.0.0.0")
     _run_main_and_build(http_env, "streamable-http")

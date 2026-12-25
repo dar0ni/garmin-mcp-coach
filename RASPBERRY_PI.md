@@ -2,7 +2,7 @@
 
 Damit erreichst du den Connector auch dann, wenn dein PC aus ist. Der Server läuft als systemd-Dienst, [Tailscale](https://tailscale.com) stellt die verschlüsselte Adresse bereit.
 
-**Vorher klären:** Damit die Claude App den Server erreicht, muss er öffentlich im Internet stehen, denn Claude verbindet sich von Anthropics Servern aus. Geschützt ist er dann durch das Token aus Schritt 2. In der Claude App brauchst du dafür das Feld „Request headers“ beim Anlegen des Connectors. Es ist [laut Anthropic noch Beta](https://claude.com/docs/connectors/custom) und nicht bei jedem Konto vorhanden. **Schau zuerst nach, ob du es hast.** Fehlt es, nutze Claude Code (Schritt 5) oder die lokale Installation aus der [README](README.md). Den Server nie ohne Token öffentlich machen.
+**Vorher klären:** Damit die Claude App den Server erreicht, muss er öffentlich im Internet stehen, denn Claude verbindet sich von Anthropics Servern aus. Geschützt ist er dann durch das Token aus Schritt 2. In der Claude App brauchst du dafür das Feld für eigene Header („Weiteren Header hinzufügen“ bzw. „Request headers“) beim Anlegen des Connectors. Es ist [laut Anthropic noch Beta](https://claude.com/docs/connectors/custom) und nicht bei jedem Konto vorhanden. **Schau zuerst nach, ob du es hast.** Fehlt es, nutze Claude Code (Schritt 5) oder die lokale Installation aus der [README](README.md). Den Server nie ohne Token öffentlich machen.
 
 Voraussetzung: 64-Bit Raspberry Pi OS und Benutzer mit sudo-Rechten.
 
@@ -59,7 +59,18 @@ curl -s -o /dev/null -w '%{http_code}\n' https://DEIN-PI.DEIN-TAILNET.ts.net/mcp
 claude mcp add --transport http --scope user garmin https://DEIN-PI.DEIN-TAILNET.ts.net/mcp --header "Authorization: Bearer DEIN_TOKEN"
 ```
 
-**Claude App:** Einstellungen, Connectors, eigenen Connector hinzufügen. Adresse `https://DEIN-PI.DEIN-TAILNET.ts.net/mcp`, dann unter „Request headers“ den Header `Authorization` mit dem Wert `Bearer DEIN_TOKEN`. Das Token gehört nur in dieses Feld, nicht in einen Chat.
+**Claude App:** Einstellungen, Connectors, eigenen Connector hinzufügen. Adresse `https://DEIN-PI.DEIN-TAILNET.ts.net/mcp`, dann:
+
+| Feld | Eintrag |
+|---|---|
+| Name | `Garmin-MCP`, gleich beim Anlegen setzen, nachträglich ließ er sich im Test nicht ändern |
+| Anmeldemethode | Keine Anmeldung (die gelbe Warnung ist hier normal) |
+| Header-Name | `x-auth-token` aus der Liste |
+| Wert | nur das Token, ohne `Bearer` davor |
+
+`Authorization` stand im Test (Dezember 2026) nicht in der Header-Liste, deshalb nimmt der Server auch `x-auth-token` an. Das Token gehört nur in dieses Feld, nicht in einen Chat.
+
+Kommt `401`, obwohl das Token stimmt, läuft am Pi noch eine Version ohne `x-auth-token`: unter „Betrieb“ aktualisieren und neu starten.
 
 ## Betrieb
 

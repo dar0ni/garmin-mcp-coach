@@ -1066,7 +1066,8 @@ def main():
         if http_token:
             http_auth.install_http_bearer_auth(fastmcp, http_token)
             print(
-                "HTTP requests must send 'Authorization: Bearer <GARMIN_MCP_HTTP_TOKEN>'; "
+                "HTTP requests must send 'Authorization: Bearer <GARMIN_MCP_HTTP_TOKEN>' "
+                "or 'x-auth-token: <GARMIN_MCP_HTTP_TOKEN>'; "
                 "/healthz and /readyz stay open.",
                 file=sys.stderr,
             )

@@ -2,7 +2,8 @@
 
 GARMIN_MCP_TRANSPORT=streamable-http|sse serves full read/write access to the
 Garmin account. With GARMIN_MCP_HTTP_TOKEN set, every request must carry
-``Authorization: Bearer <token>``; the liveness and readiness probes stay open
+``Authorization: Bearer <token>`` or, for clients that cannot set that header
+(the claude.ai connector dialog), ``x-auth-token: <token>``; the liveness and readiness probes stay open
 because they reveal nothing beyond "up" and "logged in".
 
 FastMCP builds its Starlette app inside streamable_http_app() / sse_app() and
@@ -46,14 +47,19 @@ class BearerTokenGate:
         self._token = token.encode("utf-8")
 
     def authorized(self, scope) -> bool:
+        # An Authorization header always decides; x-auth-token only counts
+        # when there is none.
+        fallback = None
         for name, value in scope.get("headers") or ():
-            if name.lower() != b"authorization":
-                continue
-            scheme, _, credential = value.strip().partition(b" ")
-            return scheme.lower() == b"bearer" and hmac.compare_digest(
-                credential.strip(), self._token
-            )
-        return False
+            name = name.lower()
+            if name == b"authorization":
+                scheme, _, credential = value.strip().partition(b" ")
+                return scheme.lower() == b"bearer" and hmac.compare_digest(
+                    credential.strip(), self._token
+                )
+            if name == b"x-auth-token" and fallback is None:
+                fallback = value.strip()
+        return fallback is not None and hmac.compare_digest(fallback, self._token)
 
     async def __call__(self, scope, receive, send):
         if (
@@ -64,7 +70,8 @@ class BearerTokenGate:
             response = JSONResponse(
                 {
                     "error": "unauthorized",
-                    "detail": "Send 'Authorization: Bearer <GARMIN_MCP_HTTP_TOKEN>'.",
+                    "detail": "Send 'Authorization: Bearer <GARMIN_MCP_HTTP_TOKEN>' "
+                    "or 'x-auth-token: <GARMIN_MCP_HTTP_TOKEN>'.",
                 },
                 status_code=401,
                 headers={"WWW-Authenticate": 'Bearer realm="garmin-mcp"'},
